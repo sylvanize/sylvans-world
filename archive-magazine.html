@@ -238,22 +238,10 @@
   .vcard .vimg{width:calc(100% - 24px);margin:0 12px 12px;display:block;}
   .vcard .vmeta{padding:10px 12px;font-size:11px;color:#222;}
 
-  /* ===== 进入提示 ===== */
-  #entryOverlay{position:fixed;inset:0;z-index:200;background:var(--teal);cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    opacity:0;visibility:hidden;transition:opacity .5s;}
-  #entryOverlay.show{opacity:1;visibility:visible;}
-  #entryOverlay .entry-line{font-family:'PFHanTu',Tahoma,sans-serif;font-size:28px;font-weight:700;
-    color:#fff;letter-spacing:.3em;text-indent:.3em;}
-  #entryOverlay .entry-sep{width:40px;height:2px;background:#fff;margin:24px 0;}
-  #entryOverlay .entry-hint{position:absolute;bottom:46px;left:0;right:0;text-align:center;
-    font-size:11px;letter-spacing:.3em;color:#cfe0ff;}
-
   @media(min-width:860px){
     .appbar{margin-top:18px;}
   }
   @media(max-width:600px){
-    #entryOverlay .entry-line{font-size:24px;}
     .brand{letter-spacing:.1em;}
   }
 
@@ -291,12 +279,6 @@
 </style>
 </head>
 <body>
-<div id="entryOverlay" role="dialog" aria-modal="true" aria-label="进入提示">
-  <div class="entry-line">保持思考</div>
-  <div class="entry-sep"></div>
-  <div class="entry-line">练习耐心</div>
-  <div class="entry-hint">点击进入</div>
-</div>
 <header class="appbar">
   <div class="wrap">
     <div class="avatar-frame">
@@ -1018,18 +1000,6 @@
     rebuild();renderFilters();render();
     initCorridor();
   });
-})();
-</script>
-<script>
-(function(){
-  var o=document.getElementById('entryOverlay');
-  function hide(){o.classList.remove('show');}
-  o.addEventListener('click',hide);
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Enter'||e.key==='Escape'||e.key===' ')hide();
-  });
-  // 每次进入都显示
-  requestAnimationFrame(function(){o.classList.add('show');});
 })();
 </script>
 </body>
