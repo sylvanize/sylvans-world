@@ -208,6 +208,16 @@
       box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
         inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
     .toast.show { opacity:1; transform:translateX(-50%); }
+
+    /* 细节：Win95 滚动条 + 键盘焦点 */
+    ::-webkit-scrollbar{width:16px;height:16px;}
+    ::-webkit-scrollbar-track{background:var(--face);
+      box-shadow:inset 1px 1px var(--white),inset -1px -1px var(--grey);}
+    ::-webkit-scrollbar-thumb{background:var(--face);
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light);}
+    button:focus-visible,input:focus-visible,a:focus-visible,textarea:focus-visible{
+      outline:1px dotted var(--black);outline-offset:2px;}
   </style>
 </head>
 <body>

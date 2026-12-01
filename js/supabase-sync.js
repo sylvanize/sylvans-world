@@ -5,7 +5,7 @@
    - access_token 过期自动用 refresh_token 续，401 时刷新一次再重试 */
 (function () {
   var SUPA_URL = 'https://addjmwpaeitccrhlarko.supabase.co';
-  var SUPA_KEY = 'sb_publishable_4QJlJpLIblcrolCaFJuDzA_6Ws2jeJk';
+  var SUPA_KEY = 'sb_publishable_4QJlJpLIbmcrolCaFJuDzA_6Ws2jeJk';
   var SESSION_KEY = 'sylvan_session';
 
   /* ---------- 超时保护 ---------- */
@@ -44,7 +44,9 @@
     }, opts.headers || {});
     var req = fetch(SUPA_URL + '/auth/v1/' + path, opts).then(function (r) {
       if (!r.ok) return r.text().then(function (t) {
-        var e = new Error(t || ('HTTP ' + r.status));
+        var msg = t;
+        try { var j = JSON.parse(t); msg = j.error_description || j.msg || j.error || t; } catch (e) {}
+        var e = new Error(msg || ('HTTP ' + r.status));
         e.status = r.status; throw e;
       });
       return r.text().then(function (t) { return t ? JSON.parse(t) : null; });

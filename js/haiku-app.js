@@ -801,9 +801,14 @@
       var cb = afterLogin;
       afterLogin = null;
       if (cb) cb();
-    }, function () {
+    }, function (err) {
       btn.disabled = false;
-      $('loginMsg').textContent = '邮箱或密码不对，再试一次';
+      var msg;
+      if (!err || !err.status) msg = '网络连不上 Supabase，换网络或挂代理再试';
+      else if (/not confirmed/i.test(err.message || '')) msg = '邮箱还没确认';
+      else if (err.status === 429) msg = '尝试太频繁，等一分钟再试';
+      else msg = '邮箱或密码不对，再试一次';
+      $('loginMsg').textContent = msg;
     });
   });
   $('loginBtn').addEventListener('click', function () { openLogin(); });
