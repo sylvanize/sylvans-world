@@ -1,27 +1,56 @@
 /* ============================================================
    haiku-app.js —— sylvan's 本子（俳句 / 备忘录 / 心情，单页）
-   纯云端：打开从 Supabase 读，保存/删除直接写 Supabase。
-   浏览器不存任何内容（只留 Cloudinary 这一项设置）。
-   单一标签体系（arcTags）；列表 / 搜索 / 编辑 / 删除 / 图片
+   草稿 + 手动发布：
+   - 点「完成」只存本地草稿（localStorage），不公开，断网也能写
+   - 每条草稿有「发布」按钮，点了才推这一条到 Supabase（需登录）
+   - 已发布内容来自 Supabase；编辑已发布内容会生成待发布草稿，再发布才更新
+   - 单一标签体系（arcTags）；列表 / 搜索 / 编辑 / 删除 / 图片
    ============================================================ */
 (function () {
   'use strict';
 
-  /* ============ 内存数据（每次打开都从云端拉）============ */
-  var haikus = [], notes = [], moods = [];
+  /* ============ 已发布数据（云端）+ 草稿（本地）============ */
+  var haikus = [], notes = [], moods = [];           // 已发布
+  var DRAFTS_KEY = 'sylvan_drafts';
+  var drafts = loadDrafts();                          // {haiku,note,mood}
   var cloudName = localStorage.getItem('sylvan_cloud') || '';
   var preset = localStorage.getItem('sylvan_preset') || '';
 
   var $ = function (id) { return document.getElementById(id); };
-  function findById(arr, id) {
-    // dataset 取出来永远是字符串，云端 id 是数字，统一转字符串再比
+
+  function pubArr(k) { return k === 'haiku' ? haikus : k === 'note' ? notes : moods; }
+  function loadDrafts() {
+    var empty = { haiku: [], note: [], mood: [] };
+    try {
+      var d = JSON.parse(localStorage.getItem(DRAFTS_KEY));
+      if (d && d.haiku && d.note && d.mood) return d;
+    } catch (e) {}
+    return empty;
+  }
+  function saveDrafts() { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); }
+  function removeDraft(k, id) {
     var key = String(id);
-    for (var i = 0; i < arr.length; i++) if (String(arr[i].id) === key) return arr[i];
+    drafts[k] = drafts[k].filter(function (x) { return String(x.id) !== key; });
+    saveDrafts();
+  }
+
+  // 在草稿里找，找不到再去已发布里找；返回 {rec, draft}
+  function findRecord(k, id) {
+    var key = String(id);
+    for (var i = 0; i < drafts[k].length; i++)
+      if (String(drafts[k][i].id) === key) return { rec: drafts[k][i], draft: true };
+    var a = pubArr(k);
+    for (i = 0; i < a.length; i++)
+      if (String(a[i].id) === key) return { rec: a[i], draft: false };
+    return null;
+  }
+  function findPublished(k, supaId) {
+    var key = String(supaId), a = pubArr(k);
+    for (var i = 0; i < a.length; i++) if (String(a[i]._supaId) === key) return a[i];
     return null;
   }
 
   /* ============ 文本工具 ============ */
-  // HTML 转义：所有写进 innerHTML 的用户内容都先过这里
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -32,14 +61,16 @@
     return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') +
       '.' + String(d.getDate()).padStart(2, '0');
   }
-  // 点号日期 -> {iso 给 date 列, cn 给 time 列}
+  function todayAt(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') +
+      '.' + String(d.getDate()).padStart(2, '0');
+  }
   function dotDate(dot) {
     var p = (dot || '').split('.');
     if (p.length !== 3) return { iso: '', cn: '' };
-    return {
-      iso: p[0] + '-' + p[1] + '-' + p[2],
-      cn: p[0] + '年' + parseInt(p[1], 10) + '月' + parseInt(p[2], 10) + '日'
-    };
+    return { iso: p[0] + '-' + p[1] + '-' + p[2],
+      cn: p[0] + '年' + parseInt(p[1], 10) + '月' + parseInt(p[2], 10) + '日' };
   }
   function isoToDot(iso) { return (iso || '').replace(/-/g, '.'); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -131,8 +162,8 @@
 
   /* ============ Tab 切换 ============ */
   var currentTab = 'haiku';
-  var RECENT_N = 3;                 // 列表默认只显示最近 3 条
-  var expanded = { haiku: false, note: false };  // 点「查看全部」后展开
+  var RECENT_N = 3;
+  var expanded = { haiku: false, note: false };
   function switchTab(tab) {
     currentTab = tab;
     $('tabHaiku').classList.toggle('on', tab === 'haiku');
@@ -157,78 +188,95 @@
     else renderMood();
   }
 
+  /* ============ 卡片底部：草稿给状态+发布，已发布给日期 ============ */
+  function cardFooter(rec, isDraft) {
+    if (isDraft) {
+      return '<div class="meta"><span class="status">' +
+        (rec._supaId ? '待发布' : '未发布') + '</span>' +
+        '<button type="button" class="pub-btn" data-pub="' + esc(rec.id) + '">发布</button></div>';
+    }
+    return '<div class="meta"><span>' + esc(rec.date || '') + '</span></div>';
+  }
+
   /* ============ 俳句列表 ============ */
+  function haikuCard(h, isDraft) {
+    var lines = h.lines || [];
+    var el = document.createElement('div');
+    el.className = 'card raised' + (isDraft ? ' draft' : '');
+    el.dataset.id = h.id;
+    el.innerHTML =
+      '<div class="card-in sunken-white">' +
+      (lines[0] ? '<div class="ct">' + esc(lines[0]) + '</div>' : '') +
+      '<div class="cb">' + esc(lines.join('\n')) + '</div></div>' +
+      cardFooter(h, isDraft);
+    return el;
+  }
   function renderHaikuList() {
     var q = ($('search').value || '').trim().toLowerCase();
     var list = $('panel-haiku');
-    var shown = haikus.filter(function (h) {
-      if (!q) return true;
-      return (h.lines || []).join(' ').toLowerCase().indexOf(q) >= 0;
+    var d = drafts.haiku.filter(function (h) {
+      return !q || (h.lines || []).join(' ').toLowerCase().indexOf(q) >= 0;
     });
-    $('count').textContent = haikus.length + ' 首';
+    var p = haikus.filter(function (h) {
+      return !q || (h.lines || []).join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    $('count').textContent = (drafts.haiku.length + haikus.length) + ' 首';
 
-    if (!shown.length) {
+    if (!d.length && !p.length) {
       list.innerHTML = '<div class="empty">' +
-        (haikus.length ? '没有匹配的结果' : '还没有俳句，点右下角 ＋ 写一首') + '</div>';
+        ((drafts.haiku.length + haikus.length) ? '没有匹配的结果' : '还没有俳句，点右下角 ＋ 写一首') + '</div>';
       return;
     }
     list.innerHTML = '';
-    var haikuRows = (!q && !expanded.haiku) ? shown.slice(0, RECENT_N) : shown;
-    haikuRows.forEach(function (h) {
-      var lines = h.lines || [];
-      var el = document.createElement('div');
-      el.className = 'card';
-      el.dataset.id = h.id;
-      el.innerHTML =
-        (lines[0] ? '<div class="ct">' + esc(lines[0]) + '</div>' : '') +
-        '<div class="cb">' + esc(lines.join('\n')) + '</div>' +
-        '<div class="meta"><span>' + esc(h.date || '') + '</span></div>';
-      list.appendChild(el);
-    });
-    bindCards(list, haikus, openHaikuEditor);
-    if (!q && !expanded.haiku && shown.length > RECENT_N) {
-      appendMore(list, 'haiku', shown.length);
-    }
+    d.forEach(function (h) { list.appendChild(haikuCard(h, true)); });
+    var pubShown = (q || expanded.haiku) ? p : p.slice(0, RECENT_N);
+    pubShown.forEach(function (h) { list.appendChild(haikuCard(h, false)); });
+    bindCardClicks(list, 'haiku');
+    bindPubButtons(list, 'haiku');
+    if (!q && !expanded.haiku && p.length > RECENT_N) appendMore(list, 'haiku', p.length);
   }
 
   /* ============ 备忘录列表 ============ */
+  function noteCard(n, isDraft) {
+    var thumbs = '';
+    if (n.images && n.images.length) {
+      thumbs = '<div class="thumbs">' + n.images.slice(0, 3).map(function (im) {
+        return '<img src="' + esc(im) + '">';
+      }).join('') + '</div>';
+    }
+    var el = document.createElement('div');
+    el.className = 'card raised' + (isDraft ? ' draft' : '');
+    el.dataset.id = n.id;
+    el.innerHTML =
+      '<div class="card-in sunken-white">' +
+      (n.title ? '<div class="ct">' + esc(n.title) + '</div>' : '') +
+      (n.body ? '<div class="cb">' + esc(n.body) + '</div>' : '') +
+      thumbs + '</div>' + cardFooter(n, isDraft);
+    return el;
+  }
   function renderNoteList() {
     var q = ($('search').value || '').trim().toLowerCase();
     var list = $('panel-note');
-    var shown = notes.filter(function (n) {
-      if (!q) return true;
-      return ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(q) >= 0;
+    var d = drafts.note.filter(function (n) {
+      return !q || ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(q) >= 0;
     });
-    $('count').textContent = notes.length + ' 条';
+    var p = notes.filter(function (n) {
+      return !q || ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    $('count').textContent = (drafts.note.length + notes.length) + ' 条';
 
-    if (!shown.length) {
+    if (!d.length && !p.length) {
       list.innerHTML = '<div class="empty">' +
-        (notes.length ? '没有匹配的结果' : '还没有日记，点右下角 ＋ 开始记录') + '</div>';
+        ((drafts.note.length + notes.length) ? '没有匹配的结果' : '还没有日记，点右下角 ＋ 开始记录') + '</div>';
       return;
     }
     list.innerHTML = '';
-    var noteRows = (!q && !expanded.note) ? shown.slice(0, RECENT_N) : shown;
-    noteRows.forEach(function (n) {
-      var thumbs = '';
-      if (n.images && n.images.length) {
-        thumbs = '<div class="thumbs">' + n.images.slice(0, 3).map(function (im) {
-          return '<img src="' + esc(im) + '">';
-        }).join('') + '</div>';
-      }
-      var el = document.createElement('div');
-      el.className = 'card';
-      el.dataset.id = n.id;
-      el.innerHTML =
-        (n.title ? '<div class="ct">' + esc(n.title) + '</div>' : '') +
-        (n.body ? '<div class="cb">' + esc(n.body) + '</div>' : '') +
-        thumbs +
-        '<div class="meta"><span>' + esc(n.date || '') + '</span></div>';
-      list.appendChild(el);
-    });
-    bindCards(list, notes, openNoteEditor);
-    if (!q && !expanded.note && shown.length > RECENT_N) {
-      appendMore(list, 'note', shown.length);
-    }
+    d.forEach(function (n) { list.appendChild(noteCard(n, true)); });
+    var pubShown = (q || expanded.note) ? p : p.slice(0, RECENT_N);
+    pubShown.forEach(function (n) { list.appendChild(noteCard(n, false)); });
+    bindCardClicks(list, 'note');
+    bindPubButtons(list, 'note');
+    if (!q && !expanded.note && p.length > RECENT_N) appendMore(list, 'note', p.length);
   }
 
   function appendMore(list, kind, total) {
@@ -243,16 +291,43 @@
     list.appendChild(b);
   }
 
-  function bindCards(list, arr, opener) {
+  function bindCardClicks(list, kind) {
     list.querySelectorAll('.card').forEach(function (c) {
-      c.addEventListener('click', function () {
-        var rec = findById(arr, c.dataset.id);
-        if (rec) opener(rec);
+      c.addEventListener('click', function (ev) {
+        if (ev.target.closest('.pub-btn')) return;
+        var found = findRecord(kind, c.dataset.id);
+        if (!found) return;
+        if (kind === 'haiku') openHaikuEditor(found.rec, found.draft);
+        else openNoteEditor(found.rec, found.draft);
+      });
+    });
+  }
+  function bindPubButtons(list, kind) {
+    list.querySelectorAll('.pub-btn').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var found = findRecord(kind, b.dataset.pub);
+        if (found) publish(kind, found.rec);
       });
     });
   }
 
   /* ============ 心情页 ============ */
+  function moodCard(m, isDraft) {
+    var el = document.createElement('div');
+    el.className = 'card mood-card' + (isDraft ? ' draft' : '');
+    el.dataset.id = m.id;
+    el.innerHTML =
+      '<div class="face ' + esc(m.type) + '">' + MOOD_LABEL[m.type] + '</div>' +
+      '<div class="mood-line">' +
+      (m.note ? '<div class="mn">' + esc(m.note) + '</div>' : '') +
+      '<div class="mt2">' + esc(m.text) + '</div></div>' +
+      '<div class="mood-actions">' +
+      (isDraft ? '<button type="button" class="pub-btn" data-pub="' + esc(m.id) + '">发布</button>' : '') +
+      '<button type="button" class="mood-del" data-del="' + esc(m.id) + '">删除</button></div>';
+    return el;
+  }
+
   function renderMood() {
     var now = $('moodNow');
     if (moods.length) {
@@ -270,6 +345,18 @@
     });
     $('moodStat').textContent = moods.length ? '这周 开心 ×' + h + ' · 悲伤 ×' + s : '';
 
+    var wrap = $('moodGroups');
+    wrap.innerHTML = '';
+
+    // 草稿先放最上面
+    if (drafts.mood.length) {
+      var dt = document.createElement('div');
+      dt.className = 'mood-group-title';
+      dt.textContent = '草稿';
+      wrap.appendChild(dt);
+      drafts.mood.forEach(function (m) { wrap.appendChild(moodCard(m, true)); });
+    }
+
     var todayS = todayAt(Date.now());
     var yesterdayS = todayAt(Date.now() - 86400000);
     var groups = [
@@ -282,46 +369,34 @@
       else if (m.date === yesterdayS) groups[1].items.push(m);
       else groups[2].items.push(m);
     });
-
-    var wrap = $('moodGroups');
-    wrap.innerHTML = '';
     groups.forEach(function (g) {
       if (!g.items.length) return;
       var title = document.createElement('div');
       title.className = 'mood-group-title';
       title.textContent = g.label;
       wrap.appendChild(title);
-      g.items.forEach(function (m) {
-        var el = document.createElement('div');
-        el.className = 'card mood-card';
-        el.dataset.id = m.id;
-        el.innerHTML =
-          '<div class="face ' + esc(m.type) + '">' + MOOD_LABEL[m.type] + '</div>' +
-          '<div class="mood-line">' +
-          (m.note ? '<div class="mn">' + esc(m.note) + '</div>' : '') +
-          '<div class="mt2">' + esc(m.text) + '</div></div>' +
-          '<button class="mood-del" data-del="' + esc(m.id) + '">删除</button>';
-        wrap.appendChild(el);
-      });
+      g.items.forEach(function (m) { wrap.appendChild(moodCard(m, false)); });
     });
 
     wrap.querySelectorAll('.mood-card').forEach(function (c) {
-      c.addEventListener('click', function () {
-        var rec = findById(moods, c.dataset.id);
-        if (rec) openMoodEditor(rec);
+      c.addEventListener('click', function (ev) {
+        if (ev.target.closest('button')) return;
+        var found = findRecord('mood', c.dataset.id);
+        if (found) openMoodEditor(found.rec, found.draft);
       });
     });
+    bindPubButtons(wrap, 'mood');
     wrap.querySelectorAll('.mood-del').forEach(function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var rec = findById(moods, b.dataset.del);
-        if (!rec) return;
+        var found = findRecord('mood', b.dataset.del);
+        if (!found) return;
         if (!window.confirm('确定删除这条心情吗？')) return;
-        cloudDeleteMood(rec);
+        doDelete('mood', found);
       });
     });
 
-    /* 狸猫彩蛋：累计每 7 次悲伤召唤一只 */
+    /* 狸猫彩蛋：累计每 7 次悲伤召唤一只（按已发布算）*/
     var sadCount = 0;
     moods.forEach(function (m) { if (m.type === 'sad') sadCount++; });
     var tanukis = Math.floor(sadCount / 7);
@@ -337,16 +412,10 @@
     }
   }
 
-  function todayAt(ts) {
-    var d = new Date(ts);
-    return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') +
-      '.' + String(d.getDate()).padStart(2, '0');
-  }
-
-  /* ============ 云端行 -> 本子记录 ============ */
+  /* ============ 云端行 -> 已发布记录 ============ */
   function rowToHaiku(r) {
     return { id: r.id, _supaId: r.id, lines: (r.text || '').split('\n'),
-      date: isoToDot(r.date), synced: true };
+      date: isoToDot(r.date), published: true };
   }
   function rowToNote(r) {
     var parts = (r.text || '').split('\n');
@@ -354,7 +423,7 @@
     var body = parts.join('\n');
     return { id: r.id, _supaId: r.id, title: title, body: body,
       images: r.images || [], arcTags: r.tags || ['日记'],
-      date: isoToDot(r.date), synced: true };
+      date: isoToDot(r.date), published: true };
   }
   function rowToMood(r) {
     var type = (r.tags || []).indexOf('悲伤') !== -1 ? 'sad' : 'happy';
@@ -362,10 +431,10 @@
     var note = '', body = full, idx = full.indexOf(marker);
     if (idx > 0) { note = full.slice(0, idx).replace(/\s+$/, ''); body = full.slice(idx); }
     return { id: r.id, _supaId: r.id, type: type, text: body, note: note,
-      date: isoToDot(r.date), time: r.time || '', synced: true };
+      date: isoToDot(r.date), time: r.time || '', published: true };
   }
 
-  /* ============ 从云端拉全部并归类 ============ */
+  /* ============ 从云端拉已发布并归类（草稿不动）============ */
   function loadAll() {
     return window.SUPA.load().then(function (rows) {
       haikus = []; notes = []; moods = [];
@@ -377,28 +446,21 @@
     });
   }
 
-  /* ============ 心情：直接写云端 ============ */
+  /* ============ 心情：快速按钮 -> 直接存草稿 ============ */
   function addMood(type) {
     var now = new Date();
     var extra = type === 'sad' ? pick(POWER_QUOTES) : pick(HAPPY_QUOTES);
     var m = {
-      id: uid(), type: type,
+      id: uid(), _supaId: null, published: false, type: type,
       text: MOOD_TEXT[type] + '\n\n—— ' + extra, note: '',
       date: todayAt(now),
       time: String(now.getHours()).padStart(2, '0') + ':' +
-        String(now.getMinutes()).padStart(2, '0'),
-      synced: false
+        String(now.getMinutes()).padStart(2, '0')
     };
-    window.SUPA.upsertForNotebook(moodEntry(m)).then(function (rows) {
-      m._supaId = rows && rows[0] && rows[0].id;
-      m.id = m._supaId || m.id;
-      m.synced = true;
-      moods.unshift(m);
-      renderMood();
-      toast(type === 'happy' ? 'good' : '傻瓜血脉');
-    }, function () {
-      toast('没发出去，再试一次');
-    });
+    drafts.mood.unshift(m);
+    saveDrafts();
+    renderMood();
+    toast('已存草稿');
   }
   $('moodHappy').addEventListener('click', function () { addMood('happy'); });
   $('moodSad').addEventListener('click', function () { addMood('sad'); });
@@ -413,17 +475,6 @@
     showGroup('mood');
     $('editor').classList.add('open');
     setTimeout(function () { $('moodNote').focus(); }, 300);
-  }
-
-  function cloudDeleteMood(m) {
-    window.SUPA.remove(m._supaId).then(function () {
-      var i = moods.indexOf(m);
-      if (i !== -1) moods.splice(i, 1);
-      renderMood();
-      toast('已删除');
-    }, function () {
-      toast('没删掉，再试一次');
-    });
   }
 
   /* ============ 编辑器 ============ */
@@ -475,31 +526,31 @@
 
   function openHaikuEditor(h) {
     editingKind = 'haiku';
-    editingId = h ? h.id : null;
-    var lines = h && h.lines ? h.lines : ['', '', ''];
+    editingId = h.id;
+    var lines = h.lines ? h.lines : ['', '', ''];
     $('l1').value = lines[0] || '';
     $('l2').value = lines[1] || '';
     $('l3').value = lines[2] || '';
-    $('editDel').style.visibility = h ? 'visible' : 'hidden';
+    $('editDel').style.visibility = 'visible';
     showGroup('haiku');
     $('editor').classList.add('open');
-    setTimeout(function () { (h ? $('l2') : $('l1')).focus(); }, 300);
+    setTimeout(function () { $('l2').focus(); }, 300);
   }
 
   function openNoteEditor(n) {
     editingKind = 'note';
-    editingId = n ? n.id : null;
-    pendingImages = n && n.images ? n.images.slice() : [];
-    $('mTitle').value = n ? (n.title || '') : '';
-    $('mBody').value = n ? (n.body || '') : '';
-    if (n && n.arcTags && n.arcTags.length) { arcAutoMode = false; arcManual = n.arcTags.slice(); }
+    editingId = n.id;
+    pendingImages = n.images ? n.images.slice() : [];
+    $('mTitle').value = n.title || '';
+    $('mBody').value = n.body || '';
+    if (n.arcTags && n.arcTags.length) { arcAutoMode = false; arcManual = n.arcTags.slice(); }
     else { arcAutoMode = true; arcManual = null; }
     renderArcPicker();
-    $('editDel').style.visibility = n ? 'visible' : 'hidden';
+    $('editDel').style.visibility = 'visible';
     renderImgs();
     showGroup('note');
     $('editor').classList.add('open');
-    setTimeout(function () { (n ? $('mBody') : $('mTitle')).focus(); }, 300);
+    setTimeout(function () { $('mBody').focus(); }, 300);
   }
 
   function closeEditor() {
@@ -516,101 +567,130 @@
   $('mTitle').addEventListener('input', function () { if (arcAutoMode) renderArcPicker(); });
   $('mBody').addEventListener('input', function () { if (arcAutoMode) renderArcPicker(); });
 
-  /* ============ 保存：直接写云端，失败不关编辑框 ============ */
-  var saving = false;
+  /* ============ 保存：只写本地草稿，不联网 ============ */
+  function saveDraft(kind, existing, data) {
+    if (existing && existing.draft) {
+      Object.assign(existing.rec, data);
+    } else if (existing) {
+      var copy = Object.assign({}, existing.rec, data, { published: false });
+      drafts[kind].unshift(copy);
+    } else {
+      var rec = Object.assign({ id: uid(), _supaId: null, published: false }, data);
+      drafts[kind].unshift(rec);
+    }
+    saveDrafts();
+  }
+
   $('doneBtn').addEventListener('click', function () {
-    if (saving) return;
-    var kind = editingKind, entry;
+    var kind = editingKind, existing, data;
 
     if (kind === 'haiku') {
       var l1 = $('l1').value.trim(), l2 = $('l2').value.trim(), l3 = $('l3').value.trim();
       if (!l1 && !l2 && !l3) { toast('写点什么吧'); return; }
-      var lines = [l1, l2, l3].filter(Boolean);
-      var existH = editingId ? findById(haikus, editingId) : null;
-      entry = haikuEntry({ date: existH ? existH.date : today(), lines: lines });
+      var foundH = findRecord('haiku', editingId);
+      saveDraft('haiku', foundH, { lines: [l1, l2, l3].filter(Boolean) });
     } else if (kind === 'note') {
       var title = $('mTitle').value.trim(), body = $('mBody').value.trim();
       if (!title && !body && !pendingImages.length) { toast('写点什么吧'); return; }
-      var arcTags = currentArcTags();
-      var existN = editingId ? findById(notes, editingId) : null;
-      entry = noteEntry({ date: existN ? existN.date : today(),
-        title: title, body: body, images: pendingImages.slice(), arcTags: arcTags });
+      var foundN = findRecord('note', editingId);
+      saveDraft('note', foundN, {
+        title: title, body: body,
+        images: pendingImages.slice(), arcTags: currentArcTags()
+      });
     } else if (kind === 'mood') {
-      var mRec = findById(moods, editingId);
-      if (!mRec) return;
-      mRec.note = $('moodNote').value.trim();
-      entry = moodEntry(mRec);
+      var foundM = findRecord('mood', editingId);
+      if (!foundM) return;
+      saveDraft('mood', foundM, { note: $('moodNote').value.trim() });
     } else {
       return;
     }
 
-    saving = true;
-    window.SUPA.upsertForNotebook(entry).then(function (rows) {
-      var cid = rows && rows[0] && rows[0].id;
-      if (kind === 'haiku') {
-        if (editingId) {
-          var hrec = findById(haikus, editingId);
-          if (hrec) hrec.lines = lines;
-        } else {
-          haikus.unshift({ id: cid || uid(), _supaId: cid, lines: lines,
-            date: today(), synced: true });
-        }
-      } else if (kind === 'note') {
-        if (editingId) {
-          var nrec = findById(notes, editingId);
-          if (nrec) {
-            nrec.title = title; nrec.body = body;
-            nrec.images = pendingImages.slice(); nrec.arcTags = arcTags;
-          }
-        } else {
-          notes.unshift({ id: cid || uid(), _supaId: cid, title: title, body: body,
-            images: pendingImages.slice(), arcTags: arcTags, date: today(), synced: true });
-        }
-      } else if (kind === 'mood') {
-        mRec.synced = true;
-      }
-      saving = false;
-      closeEditor();
-      renderCurrent();
-      toast('已保存');
-    }, function () {
-      saving = false;
-      toast('没发出去，内容还在编辑框，再试一次');
-    });
+    closeEditor();
+    renderCurrent();
+    toast('已存草稿');
   });
 
-  /* ============ 删除（俳句/备忘录）：直接软删云端 ============ */
+  /* ============ 发布：只推这一条，需登录 ============ */
+  var publishing = false, afterLogin = null;
+  function buildEntry(kind, rec) {
+    return kind === 'haiku' ? haikuEntry(rec)
+      : kind === 'note' ? noteEntry(rec) : moodEntry(rec);
+  }
+  function publish(kind, rec) {
+    if (publishing) return;
+    if (!window.SUPA.auth.isLoggedIn()) {
+      openLogin(function () { publish(kind, rec); });
+      return;
+    }
+    publishing = true;
+    var entry = buildEntry(kind, rec);
+    // 已发布的编辑 -> 按 id 更新；全新草稿 -> 幂等插入
+    var p = rec._supaId
+      ? window.SUPA.update(rec._supaId, entry)
+      : window.SUPA.upsertForNotebook(entry);
+
+    p.then(function (rows) {
+      if (rec._supaId) {
+        var pub = findPublished(kind, rec._supaId);
+        removeDraft(kind, rec.id);
+        if (pub) Object.assign(pub, rec, { published: true });
+      } else {
+        var cid = (rows && rows[0] && rows[0].id) || rec.id;
+        removeDraft(kind, rec.id);
+        pubArr(kind).unshift(Object.assign({}, rec, {
+          id: cid, _supaId: cid, published: true
+        }));
+      }
+      publishing = false;
+      renderCurrent();
+      toast('已发布');
+    }, function (err) {
+      publishing = false;
+      if (err && /NOT_LOGGED_IN|登录/.test(err.message)) openLogin(function () { publish(kind, rec); });
+      else toast('没发出去，草稿还在，再试一次');
+    });
+  }
+
+  /* ============ 删除：草稿只删本地，已发布走云端（需登录）============ */
+  function doDelete(kind, found) {
+    if (found.draft) {
+      removeDraft(kind, found.rec.id);
+      if (editingKind === kind) closeEditor();
+      renderCurrent();
+      toast('已删除');
+      return;
+    }
+    if (!window.SUPA.auth.isLoggedIn()) {
+      openLogin(function () { doDelete(kind, found); });
+      return;
+    }
+    var rec = found.rec;
+    window.SUPA.remove(rec._supaId).then(function () {
+      var a = pubArr(kind);
+      var key = String(rec._supaId);
+      if (kind === 'haiku') haikus = haikus.filter(function (x) { return String(x._supaId) !== key; });
+      else if (kind === 'note') notes = notes.filter(function (x) { return String(x._supaId) !== key; });
+      else moods = moods.filter(function (x) { return String(x._supaId) !== key; });
+      if (editingKind === kind) closeEditor();
+      renderCurrent();
+      toast('已删除');
+    }, function (err) {
+      if (err && /NOT_LOGGED_IN|登录/.test(err.message)) openLogin(function () { doDelete(kind, found); });
+      else toast('没删掉，再试一次');
+    });
+  }
+
   $('editDel').addEventListener('click', function () {
     if (!editingKind || !editingId) return;
     if (!confirm('确定删除吗？')) return;
-    var rec, list;
-    if (editingKind === 'haiku') { rec = findById(haikus, editingId); list = 'haiku'; }
-    else if (editingKind === 'note') { rec = findById(notes, editingId); list = 'note'; }
-    else if (editingKind === 'mood') { rec = findById(moods, editingId); }
-    if (!rec) return;
-
-    if (editingKind === 'mood') {
-      closeEditor();
-      cloudDeleteMood(rec);
-      return;
-    }
-    window.SUPA.remove(rec._supaId).then(function () {
-      if (list === 'haiku') {
-        haikus = haikus.filter(function (x) { return x.id !== editingId; });
-      } else {
-        notes = notes.filter(function (x) { return x.id !== editingId; });
-      }
-      closeEditor();
-      renderCurrent();
-      toast('已删除');
-    }, function () {
-      toast('没删掉，再试一次');
-    });
+    var found = findRecord(editingKind, editingId);
+    if (found) doDelete(editingKind, found);
   });
 
   $('fab').addEventListener('click', function () {
-    if (currentTab === 'haiku') openHaikuEditor(null);
-    else openNoteEditor(null);
+    // 新建：给一个临时空记录当载体，保存时才真正落草稿
+    if (currentTab === 'haiku') openHaikuEditor({ id: uid(), lines: ['', '', ''] });
+    else openNoteEditor({ id: uid(), title: '', body: '', images: [], arcTags: [] });
   });
 
   /* ============ 图片：压缩 1200px / JPEG 0.75，最多 2 张 ============ */
@@ -675,23 +755,72 @@
   function moodCloudText(m) { return m.note ? (m.note + '\n\n' + m.text) : m.text; }
 
   function haikuEntry(h) {
-    var d = dotDate(h.date);
+    var d = dotDate(h.date || today());
     return { text: (h.lines || []).join('\n'), date: d.iso, time: d.cn,
       source: '本子', tags: ['俳句'], images: [] };
   }
   function noteEntry(n) {
-    var d = dotDate(n.date);
+    var d = dotDate(n.date || today());
     return { text: ((n.title || '') + '\n' + (n.body || '')).trim(),
       date: d.iso, time: d.cn, source: '本子',
-      tags: n.arcTags || ['日记'], images: n.images || [] };
+      tags: n.arcTags && n.arcTags.length ? n.arcTags : ['日记'],
+      images: n.images || [] };
   }
   function moodEntry(m) {
-    var d = dotDate(m.date);
+    var d = dotDate(m.date || today());
     return { text: moodCloudText(m), date: d.iso, time: m.time || d.cn,
       source: '心情', tags: ['心情', m.type === 'sad' ? '悲伤' : '开心'], images: [] };
   }
 
-  /* ============ 设置 ============ */
+  /* ============ 登录面板 ============ */
+  function openLogin(cb) {
+    afterLogin = cb || null;
+    $('loginMsg').textContent = '';
+    $('loginSheet').classList.add('open');
+    setTimeout(function () { $('loginEmail').focus(); }, 300);
+  }
+  function closeLogin() {
+    $('loginSheet').classList.remove('open');
+    afterLogin = null;
+  }
+  $('loginCancel').addEventListener('click', closeLogin);
+  $('loginSheet').addEventListener('click', function (e) {
+    if (e.target === $('loginSheet')) closeLogin();
+  });
+  $('loginOk').addEventListener('click', function () {
+    var email = $('loginEmail').value.trim();
+    var password = $('loginPassword').value;
+    if (!email || !password) { $('loginMsg').textContent = '邮箱和密码都要填'; return; }
+    var btn = $('loginOk');
+    btn.disabled = true;
+    window.SUPA.auth.login(email, password).then(function () {
+      btn.disabled = false;
+      $('loginSheet').classList.remove('open');
+      renderAuthState();
+      toast('登录成功');
+      var cb = afterLogin;
+      afterLogin = null;
+      if (cb) cb();
+    }, function () {
+      btn.disabled = false;
+      $('loginMsg').textContent = '邮箱或密码不对，再试一次';
+    });
+  });
+  $('loginBtn').addEventListener('click', function () { openLogin(); });
+  $('logoutBtn').addEventListener('click', function () {
+    window.SUPA.auth.logout();
+    renderAuthState();
+    toast('已退出');
+  });
+  function renderAuthState() {
+    var in_ = window.SUPA.auth.isLoggedIn();
+    var s = window.SUPA.auth.getSession();
+    $('loginBtn').hidden = in_;
+    $('logoutBtn').hidden = !in_;
+    $('authEmail').textContent = in_ && s && s.user ? s.user.email : '';
+  }
+
+  /* ============ 设置（Cloudinary）============ */
   $('setBtn').addEventListener('click', function () {
     $('cloudNameInput').value = cloudName;
     $('presetInput').value = preset;
@@ -710,7 +839,7 @@
     if (e.target === $('sheet')) $('sheet').classList.remove('open');
   });
 
-  /* ============ 刷新：重新从云端拉 ============ */
+  /* ============ 刷新：重新从云端拉已发布，草稿不动 ============ */
   $('syncBtn').addEventListener('click', function () {
     var btn = $('syncBtn');
     btn.disabled = true;
@@ -724,10 +853,11 @@
     });
   });
 
-  /* ============ 小体验：Esc 关闭 ============ */
+  /* ============ Esc 关闭 ============ */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if ($('sheet').classList.contains('open')) $('sheet').classList.remove('open');
+    if ($('loginSheet').classList.contains('open')) closeLogin();
+    else if ($('sheet').classList.contains('open')) $('sheet').classList.remove('open');
     else if ($('editor').classList.contains('open')) closeEditor();
   });
 
@@ -736,10 +866,11 @@
     toast('云端组件没加载，刷新试试');
     return;
   }
+  renderAuthState();
   loadAll().then(function () {
     renderCurrent();
   }, function () {
     renderCurrent();
-    toast('连不上云端，检查网络后点「刷新」');
+    toast('连不上云端，已发布内容稍后可点「刷新」');
   });
 })();

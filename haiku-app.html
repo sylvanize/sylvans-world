@@ -6,444 +6,383 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#008080">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/penguins/penguin0.png">
   <title>sylvan's 本子</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --teal:#008080; --face:#c0c0c0; --face-light:#dfdfdf;
+      --white:#fff; --grey:#808080; --black:#0a0a0a;
+      --navy:#000080; --title2:#1084d0; --danger:#c0392b;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    [hidden] { display:none !important; }
     body {
-      background: #FFFFFF;
-      color: #282828;
-      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif;
-      -webkit-font-smoothing: antialiased;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      background:var(--teal); color:var(--black);
+      font-family:Tahoma,Geneva,'Pixelated MS Sans Serif','MS Sans Serif',Verdana,sans-serif;
+      font-size:13px; -webkit-font-smoothing:none;
+      padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
-    ::selection { background: #282828; color: #FFFFFF; }
+    ::selection { background:var(--navy); color:#fff; }
+    button,input,textarea { font-family:inherit; font-size:13px; color:var(--black); }
 
-    .top {
-      position: sticky; top: 0; z-index: 40;
-      background: rgba(255,255,255,.92);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      padding: 16px 18px 8px;
-    }
-    .top .row { display: flex; justify-content: space-between; align-items: center; }
-    .top .title { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-    .top .count { font-size: 13px; color: rgba(40,40,40,.55); margin-top: 2px; }
-    .top .links { display: flex; gap: 14px; }
-    .top .links a { color: #282828; text-decoration: none; font-size: 13px; opacity: .6; }
-    .top .links a:hover { opacity: 1; }
+    .raised { background:var(--face);
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .sunken { background:var(--face);
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); }
+    .sunken-white { background:var(--white);
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); }
 
-    /* ===== Tab 分段控件 ===== */
-    .tabs {
-      display: flex; gap: 4px;
-      margin-top: 12px;
-      background: rgba(40,40,40,.06);
-      border-radius: 11px;
-      padding: 3px;
-    }
-    .tabs .tab {
-      flex: 1;
-      text-align: center;
-      padding: 9px 0;
-      border-radius: 9px;
-      border: none; background: none;
-      font-size: 14px; color: rgba(40,40,40,.6);
-      cursor: pointer;
-      transition: background .18s, color .18s;
-    }
-    .tabs .tab.on {
-      background: #fff;
-      color: #282828;
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0,0,0,.08);
-    }
+    .btn95 { background:var(--face); border:none; padding:6px 14px; min-width:70px; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .btn95:active { box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--white),
+        inset 2px 2px var(--grey),inset -2px -2px var(--face-light); }
+    .btn95:disabled { color:var(--grey); text-shadow:1px 1px 0 #fff; cursor:default; }
+    .btn95.default { outline:1px dotted #000; outline-offset:-4px; }
 
-    /* ===== 心情页 ===== */
-    .mood-top {
-      background: #fff;
-      border-radius: 14px;
-      margin: 10px 18px;
-      padding: 22px 18px 18px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.04);
-      text-align: center;
-    }
-    .mood-top .mood-now {
-      font-size: 22px;
-      font-weight: 700;
-      min-height: 32px;
-      margin: 10px 0 16px;
-      line-height: 1.5;
-      white-space: pre-line;
-      color: #282828;
-    }
-    .mood-top .mood-now.empty { color: rgba(40,40,40,.35); font-weight: 400; font-size: 15px; }
-    .mood-btns { display: flex; gap: 10px; }
-    .mood-btns button {
-      flex: 1;
-      border: none; border-radius: 12px;
-      padding: 14px 0;
-      font-size: 15px;
-      cursor: pointer;
-      transition: transform .12s, opacity .15s;
-    }
-    .mood-btns button:active { transform: scale(.96); }
-    .mood-btns .happy { background: #FDF3E3; color: #8a5a12; }
-    .mood-btns .sad { background: #E9EDF5; color: #3b4f78; }
-    .mood-stat { font-size: 12px; color: rgba(40,40,40,.5); margin-top: 14px; }
+    .titlebar { background:linear-gradient(90deg,var(--navy),var(--title2)); color:#fff;
+      font-weight:700; padding:3px 6px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .tb-title { display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap; }
+    .tb-x { background:var(--face); border:none; width:18px; height:16px; font-size:10px;
+      font-weight:700; cursor:pointer; box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .tb-x:active { box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--white); }
 
-    .mood-group-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: rgba(40,40,40,.55);
-      padding: 14px 18px 6px;
-    }
-    .mood-card { display: flex; align-items: center; gap: 12px; }
-    .mood-card .face {
-      font-size: 12px; font-weight: 700;
-      width: 42px; text-align: center; flex-shrink: 0;
-      padding: 4px 0; border-radius: 8px;
-    }
-    .mood-card .face.happy { background: #FDF3E3; color: #8a5a12; }
-    .mood-card .face.sad { background: #E9EDF5; color: #3b4f78; }
-    .mood-card .mood-line { flex: 1; min-width: 0; }
-    .mood-card .mood-line .mt2 { font-size: 16px; font-weight: 600; }
-    .mood-card .mood-line .mn {
-      font-size: 13px; color: rgba(40,40,40,.6); margin-top: 3px;
-      white-space: pre-line;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .mood-card .meta { font-size: 12px; color: rgba(40,40,40,.5); flex-shrink: 0; }
-    .mood-card .mood-del {
-      flex-shrink: 0; border: none; background: transparent;
-      color: #c0392b; font-size: 13px; font-weight: 600;
-      min-width: 44px; min-height: 44px; padding: 8px; border-radius: 10px;
-    }
-    .mood-card .mood-del:active { background: rgba(192,57,43,.08); }
+    .app { max-width:680px; margin:12px auto; display:flex; flex-direction:column;
+      min-height:calc(100vh - 70px); }
 
-    .tanuki-zone {
-      background: #fff;
-      border-radius: 14px;
-      margin: 0 18px 12px;
-      padding: 18px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.04);
-      text-align: center;
-    }
-    .tanuki-zone .tanuki-face { font-size: 44px; line-height: 1.2; }
-    .tanuki-zone .tanuki-line { font-size: 14px; font-weight: 600; margin-top: 8px; }
-    .tanuki-zone .tanuki-sub { font-size: 12px; color: rgba(40,40,40,.5); margin-top: 5px; }
+    /* 顶部控制区（单栏）*/
+    .control { padding:12px; display:flex; flex-direction:column; gap:10px;
+      border-bottom:2px solid var(--grey); }
+    .c-row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .brand .title { font-size:20px; font-weight:700; }
+    .brand .count { font-size:12px; color:#333; margin-top:2px; }
+    .auth { display:flex; align-items:center; gap:6px; }
+    .auth .btn95 { width:auto; min-width:64px; }
+    .auth-email { font-size:11px; word-break:break-all; color:#333; }
 
-    .search {
-      width: 100%;
-      margin-top: 10px;
-      padding: 11px 16px;
-      border: none; outline: none;
-      border-radius: 12px;
-      background: rgba(40,40,40,.06);
-      font-size: 15px; color: #282828;
-    }
-    .search::placeholder { color: rgba(40,40,40,.35); }
+    .nav { display:flex; flex-direction:row; gap:4px; padding:4px; }
+    .navbtn { flex:1; text-align:center; background:none; border:none; padding:8px 4px; cursor:pointer; }
+    .navbtn.on { background:var(--navy); color:#fff; font-weight:700;
+      box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--face-light); }
 
-    .pane { padding: 8px 18px 110px; }
-    .pane[hidden] { display: none; }
+    .search { width:100%; padding:8px 10px; border:none; outline:none; background:#fff;
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); }
+    .arc-link { text-align:center; text-decoration:none; color:#000; display:block; }
 
-    .card {
-      background: #fff;
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.04);
-      cursor: pointer;
-      transition: transform .12s;
-    }
-    .card:active { transform: scale(.98); }
-    .card .ct { font-size: 17px; font-weight: 600; margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-    .card .cb {
-      font-size: 13.5px; color: rgba(40,40,40,.65); line-height: 1.7;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; white-space: pre-line;
-    }
-    .card .thumbs { display: flex; gap: 6px; margin-top: 10px; }
-    .card .thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
-    .card .meta {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 10px; font-size: 12px; color: rgba(40,40,40,.5);
-    }
-    .card .status.synced { color: #4a7c59; }
-    .card .status.pending { color: #b5813a; }
+    .main { padding:14px; flex:1; }
+    .pane[hidden] { display:none; }
 
-    .empty { text-align: center; padding: 60px 0; color: rgba(40,40,40,.45); font-size: 14px; }
-    .more-btn { display: block; width: 100%; margin-top: 14px; padding: 12px 0;
-      background: none; border: 1px solid rgba(40,40,40,.18); border-radius: 12px;
-      color: rgba(40,40,40,.6); font-size: 13px; font-family: inherit; cursor: pointer; }
-    .more-btn:active { background: rgba(40,40,40,.05); }
+    .card { padding:8px; margin-bottom:12px; cursor:pointer; }
+    .card .card-in { padding:10px; }
+    .card .ct { font-size:15px; font-weight:700; margin-bottom:5px; }
+    .card .cb { font-size:13px; line-height:1.7; white-space:pre-line;
+      display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .card .thumbs { display:flex; gap:8px; margin-top:10px; }
+    .card .thumbs img { width:72px; height:72px; object-fit:cover;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .card .meta { display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; }
+    .card .status { font-weight:700; padding:2px 8px; background:#fff; color:var(--navy);
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); }
+    .pub-btn { background:var(--face); border:none; padding:5px 16px; font-weight:700; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .pub-btn:active { box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--white); }
 
-    .fab {
-      position: fixed; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom));
-      width: 58px; height: 58px; border-radius: 50%;
-      background: #282828; color: #FFFFFF;
-      border: none; font-size: 30px; font-weight: 300;
-      box-shadow: 0 6px 20px rgba(0,0,0,.22);
-      cursor: pointer; z-index: 60;
-      display: flex; align-items: center; justify-content: center;
-      transition: transform .12s;
-    }
-    .fab:active { transform: scale(.94); }
+    .empty { text-align:center; padding:60px 0; color:#222; font-size:13px; }
+    .more-btn { width:100%; margin-top:6px; padding:9px 0; background:var(--face); border:none; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .more-btn:active { box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--white); }
 
-    .bottom-bar {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 35;
-      display: flex; gap: 10px;
-      padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
-      background: rgba(255,255,255,.92);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-    .sync-btn {
-      flex: 1;
-      background: #282828; color: #FFFFFF;
-      border: none; border-radius: 999px;
-      padding: 13px 0; font-size: 15px; cursor: pointer;
-      transition: opacity .2s, transform .15s;
-    }
-    .sync-btn:active { transform: scale(.97); }
-    .sync-btn:disabled { opacity: .4; }
-    .set-btn {
-      background: none; border: 1px solid rgba(40,40,40,.3);
-      border-radius: 999px; color: #282828;
-      padding: 0 18px; font-size: 14px; cursor: pointer;
-    }
+    .mood-top { padding:8px; margin-bottom:12px; }
+    .mood-top .mood-in { padding:14px; text-align:center; }
+    .mood-label { font-size:11px; color:#333; }
+    .mood-now { font-size:18px; font-weight:700; min-height:28px; margin:8px 0 14px; line-height:1.5; white-space:pre-line; }
+    .mood-now.empty { color:var(--grey); font-weight:400; font-size:13px; }
+    .mood-btns { display:flex; gap:10px; }
+    .mood-btns button { flex:1; }
+    .mood-stat { font-size:11px; color:#333; margin-top:12px; }
+    .mood-group-title { font-size:12px; font-weight:700; color:#1a1a1a; padding:10px 2px 6px; }
+    .mood-card { display:flex; align-items:stretch; gap:10px; padding:8px; }
+    .mood-card .face { font-size:12px; font-weight:700; width:44px; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center; background:var(--face);
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .mood-card .mood-line { flex:1; min-width:0; padding:8px; }
+    .mood-card .mt2 { font-size:13px; font-weight:700; }
+    .mood-card .mn { font-size:12px; color:#333; margin-bottom:4px; white-space:pre-line;
+      display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .mood-actions { display:flex; flex-direction:column; gap:6px; justify-content:center; }
+    .mood-actions .btn95,.mood-actions .pub-btn { min-width:56px; padding:5px 10px; }
+    .mood-del { background:var(--face); border:none; color:var(--danger); font-weight:700; padding:5px 10px; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .mood-del:active { box-shadow:inset 1px 1px var(--black),inset -1px -1px var(--white); }
 
-    .editor {
-      position: fixed; inset: 0; z-index: 50;
-      background: #FFFFFF;
-      display: flex; flex-direction: column;
-      transform: translateY(100%); transition: transform .28s ease;
-    }
-    .editor.open { transform: none; }
-    .editor .bar {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 14px 18px;
-    }
-    .editor .bar button {
-      background: none; border: none;
-      font-size: 15px; color: #282828; cursor: pointer;
-      padding: 6px 10px;
-    }
-    .editor .bar .done { font-weight: 600; }
-    .editor .bar .del-btn { color: #c0392b; }
-    .editor .body { flex: 1; overflow-y: auto; padding: 10px 20px 30px; }
-    .editor .lines { background: #fff; border-radius: 14px; padding: 20px 18px; }
-    .editor input[type=text], .editor textarea {
-      width: 100%; border: none; outline: none; resize: none;
-      background: transparent; color: #282828;
-      font-family: 'PingFang SC', sans-serif;
-      font-size: 17px; font-weight: 300; line-height: 1.7;
-      padding: 10px 0;
-    }
-    .editor input + input, .editor textarea { border-top: 1px solid rgba(40,40,40,.08); }
-    .editor input::placeholder, .editor textarea::placeholder { color: rgba(40,40,40,.3); }
-    .editor .hint { font-size: 12px; color: rgba(40,40,40,.5); text-align: center; padding: 10px 0 4px; }
+    .tanuki-zone { padding:8px; margin-bottom:12px; }
+    .tanuki-zone .tanuki-in { padding:14px; text-align:center; }
+    .tanuki-face { font-size:40px; line-height:1.2; }
+    .tanuki-line { font-size:13px; font-weight:700; margin-top:8px; }
+    .tanuki-sub { font-size:11px; color:#333; margin-top:5px; }
 
-    /* 归档标签选择 */
-    .auto-btn {
-      border: 1px solid rgba(40,40,40,.25); background: none;
-      border-radius: 999px; font-size: 12px; color: rgba(40,40,40,.7);
-      padding: 5px 14px; cursor: pointer;
-    }
-    .auto-btn.on { background: #282828; color: #FFFFFF; border-color: #282828; }
-    .tag-suggest {
-      font-size: 13px; color: #282828; background: rgba(40,40,40,.05);
-      border-radius: 10px; padding: 11px 14px; margin-bottom: 10px;
-      line-height: 1.6;
-    }
-    .tag-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-    .tag-pick .grp-label {
-      width: 100%; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
-      color: rgba(40,40,40,.4); margin-top: 6px;
-    }
-    .tag-pick .chip {
-      border: 1px solid rgba(40,40,40,.18); background: #fff;
-      border-radius: 999px; font-size: 13px; color: rgba(40,40,40,.75);
-      padding: 7px 15px; min-height: 34px; cursor: pointer;
-    }
-    .tag-pick .chip.sel { background: #282828; color: #FFFFFF; border-color: #282828; }
-    .editor .imgbox { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-    .editor .imgbox .box { position: relative; }
-    .editor .imgbox .box img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; display: block; }
-    .editor .imgbox .box .rm {
-      position: absolute; top: -6px; right: -6px;
-      width: 22px; height: 22px; border-radius: 50%;
-      border: none; background: #282828; color: #FFFFFF;
-      font-size: 11px; cursor: pointer;
-    }
-    .editor .imgbox .add {
-      width: 96px; height: 96px; border-radius: 10px;
-      border: 1.5px dashed rgba(40,40,40,.35); background: none;
-      font-size: 26px; color: rgba(40,40,40,.45); cursor: pointer;
-    }
+    .fab { position:fixed; right:22px; bottom:calc(60px + env(safe-area-inset-bottom));
+      width:54px; height:54px; z-index:40; background:var(--face); border:none; font-size:26px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      box-shadow:inset -2px -2px var(--black),inset 2px 2px var(--white),
+        inset -4px -4px var(--grey),inset 4px 4px var(--face-light); }
+    .fab:active { box-shadow:inset 2px 2px var(--black),inset -2px -2px var(--white); }
 
-    .sheet {
-      position: fixed; inset: 0; z-index: 100;
-      background: rgba(40,40,40,.4);
-      display: flex; align-items: flex-end;
-      opacity: 0; pointer-events: none; transition: opacity .25s;
-    }
-    .sheet.open { opacity: 1; pointer-events: auto; }
-    .sheet .sheet-panel {
-      width: 100%;
-      background: #FFFFFF;
-      border-radius: 20px 20px 0 0;
-      padding: 24px 22px calc(20px + env(safe-area-inset-bottom));
-      transform: translateY(30px); transition: transform .25s;
-      max-height: 85vh; overflow-y: auto;
-    }
-    .sheet.open .sheet-panel { transform: none; }
-    .sheet h3 { font-size: 15px; font-weight: 500; margin-bottom: 14px; }
-    .sheet p { font-size: 13px; line-height: 1.7; opacity: .65; margin-bottom: 14px; }
-    .sheet .step { font-size: 13px; opacity: .8; line-height: 1.9; margin-bottom: 14px; }
-    .sheet .step b { font-weight: 600; }
-    .sheet label { display: block; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .5; margin: 8px 0 6px; }
-    .sheet input[type=password], .sheet input[type=text] {
-      width: 100%;
-      padding: 13px 14px;
-      border: 1px solid rgba(40,40,40,.25);
-      border-radius: 10px;
-      background: #fff; color: #282828;
-      font-size: 14px; outline: none;
-      margin-bottom: 12px;
-    }
-    .sheet .ok-btn {
-      width: 100%;
-      background: #282828; color: #FFFFFF;
-      border: none; border-radius: 999px;
-      padding: 13px 0; font-size: 15px; cursor: pointer;
-      margin-top: 4px;
-    }
-    .sheet .cancel {
-      width: 100%; text-align: center;
-      background: none; border: none;
-      color: rgba(40,40,40,.5);
-      font-size: 14px; padding: 12px 0 4px; cursor: pointer;
-    }
+    .editor { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.35);
+      display:none; align-items:center; justify-content:center; padding:16px; }
+    .editor.open { display:flex; }
+    .editor .window { width:100%; max-width:560px; max-height:92vh; display:flex; flex-direction:column; }
+    .editor .body { padding:14px; overflow-y:auto; }
+    .editor .lines { padding:12px; }
+    .editor input[type=text],.editor textarea { width:100%; border:none; outline:none; resize:none;
+      background:#fff; padding:7px 9px; margin-bottom:8px;
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); }
+    .editor textarea { min-height:140px; }
+    .editor .hint { font-size:11px; color:#333; text-align:center; padding:8px 0 2px; }
+    .ed-actions { display:flex; gap:10px; padding:10px 14px 14px; align-items:center; }
+    .ed-actions .spacer { flex:1; }
+    .auto-btn { background:var(--face); border:none; padding:5px 14px; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .auto-btn.on { background:var(--navy); color:#fff; }
+    .tag-suggest { font-size:12px; padding:9px 12px; margin-bottom:10px; }
+    .tag-pick { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+    .tag-pick .grp-label { width:100%; font-size:11px; font-weight:700; color:#333; margin-top:4px; }
+    .tag-pick .chip { background:var(--face); border:none; padding:6px 14px; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .tag-pick .chip.sel { background:var(--navy); color:#fff; }
+    .imgbox { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+    .imgbox .box { position:relative; }
+    .imgbox .box img { width:92px; height:92px; object-fit:cover; display:block;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .imgbox .box .rm { position:absolute; top:-6px; right:-6px; width:20px; height:20px; border:none;
+      background:var(--face); font-size:10px; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white); }
+    .imgbox .add { width:92px; height:92px; border:none; background:var(--face); font-size:26px; color:#555; cursor:pointer;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
 
-    .toast {
-      position: fixed; left: 50%; bottom: 96px;
-      transform: translateX(-50%) translateY(10px);
-      background: #282828; color: #FFFFFF;
-      padding: 10px 22px; border-radius: 999px;
-      font-size: 14px; opacity: 0; transition: opacity .25s, transform .25s;
-      z-index: 90; pointer-events: none; text-align: center; max-width: 86vw; white-space: nowrap;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%); }
+    .sheet { position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.35);
+      display:none; align-items:center; justify-content:center; padding:16px; }
+    .sheet.open { display:flex; }
+    .sheet .dialog { width:100%; max-width:460px; max-height:92vh; display:flex; flex-direction:column; }
+    .sheet .dialog-body { padding:16px; overflow-y:auto; }
+    .sheet h3 { font-size:14px; font-weight:700; margin-bottom:10px; }
+    .sheet p { font-size:12px; line-height:1.7; color:#222; margin-bottom:12px; }
+    .sheet .step { font-size:12px; line-height:1.8; color:#222; margin-bottom:12px; }
+    .sheet label { display:block; font-size:11px; font-weight:700; margin:8px 0 5px; }
+    .sheet input[type=password],.sheet input[type=text] { width:100%; padding:7px 9px; border:none; outline:none; background:#fff;
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--black),
+        inset -2px -2px var(--face-light),inset 2px 2px var(--grey); margin-bottom:10px; }
+    .sheet .ok-btn { width:100%; margin-top:6px; }
+    .sheet .cancel { width:100%; text-align:center; background:none; border:none; color:#333; padding:10px 0 2px; cursor:pointer; }
+    .login-msg { color:var(--danger); font-size:12px; min-height:16px; margin-bottom:8px; }
+
+    .taskbar { position:fixed; left:0; right:0; bottom:0; z-index:50; display:flex; align-items:center; gap:8px;
+      padding:4px 6px calc(4px + env(safe-area-inset-bottom)); background:var(--face);
+      box-shadow:inset 0 1px var(--face-light),inset 0 2px var(--white); }
+    .start-wrap { position:relative; }
+    .start { font-weight:700; min-width:78px; padding:6px 10px; }
+    .start-menu { position:absolute; bottom:34px; left:0; width:200px; padding:6px; display:flex; flex-direction:column; gap:4px; z-index:60; }
+    .start-menu a { display:block; padding:8px 10px; color:#000; text-decoration:none; }
+    .start-menu a:hover { background:var(--navy); color:#fff; }
+    .tb-queue { flex:1; display:flex; gap:6px; min-width:0; }
+    .tb-task { min-width:0; padding:6px 10px; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .clock { background:var(--face); padding:5px 10px; font-size:12px;
+      box-shadow:inset -1px -1px var(--white),inset 1px 1px var(--grey); }
+
+    .toast { position:fixed; left:50%; bottom:60px; transform:translateX(-50%) translateY(8px);
+      background:var(--face); padding:8px 18px; font-weight:700; opacity:0; pointer-events:none;
+      transition:opacity .2s,transform .2s; max-width:88vw; text-align:center;
+      box-shadow:inset -1px -1px var(--black),inset 1px 1px var(--white),
+        inset -2px -2px var(--grey),inset 2px 2px var(--face-light); }
+    .toast.show { opacity:1; transform:translateX(-50%); }
   </style>
 </head>
 <body>
+  <div class="app raised">
+    <div class="titlebar">
+      <span class="tb-title">📓 本子 — sylvan's notebook</span>
+      <span style="font-size:11px;">保持思考 · 练习耐心</span>
+    </div>
 
-  <div class="top">
-    <div class="row">
-      <div>
-        <div class="title">本子</div>
-        <div class="count" id="count">0 首</div>
+    <div class="control">
+      <div class="c-row">
+        <div class="brand">
+          <div class="title">本子</div>
+          <div class="count" id="count">0 首</div>
+        </div>
+        <div class="auth">
+          <button class="btn95" id="loginBtn">登录</button>
+          <button class="btn95" id="logoutBtn" hidden>退出</button>
+          <div class="auth-email" id="authEmail"></div>
+        </div>
       </div>
-      <div class="links">
-        <a href="archive-magazine.html">archive →</a>
+
+      <div class="nav sunken">
+        <button class="navbtn on" id="tabHaiku">俳句</button>
+        <button class="navbtn" id="tabNote">备忘录</button>
+        <button class="navbtn" id="tabMood">心情</button>
       </div>
+
+      <input type="search" class="search sunken-white" id="search" placeholder="输入关键词">
+      <a href="archive-magazine.html" class="btn95 arc-link">archive →</a>
     </div>
-    <div class="tabs">
-      <button class="tab on" id="tabHaiku">俳句</button>
-      <button class="tab" id="tabNote">备忘录</button>
-      <button class="tab" id="tabMood">心情</button>
-    </div>
-    <input type="text" class="search" id="search" placeholder="搜索">
+
+    <main class="main">
+      <div class="pane" id="panel-haiku"></div>
+      <div class="pane" id="panel-note" hidden></div>
+      <div class="pane" id="panel-mood" hidden>
+        <div class="mood-top raised">
+          <div class="mood-in sunken-white">
+            <div class="mood-label">此刻的心情</div>
+            <div class="mood-now" id="moodNow"></div>
+            <div class="mood-btns">
+              <button class="btn95" id="moodHappy">😊 开心</button>
+              <button class="btn95" id="moodSad">😢 悲伤</button>
+            </div>
+            <div class="mood-stat" id="moodStat"></div>
+          </div>
+        </div>
+        <div id="moodGroups"></div>
+        <div class="tanuki-zone raised" id="tanukiZone" hidden>
+          <div class="tanuki-in sunken-white">
+            <div class="tanuki-face" id="tanukiFace"></div>
+            <div class="tanuki-line" id="tanukiLine"></div>
+            <div class="tanuki-sub" id="tanukiSub"></div>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
 
-  <div class="pane" id="panel-haiku"></div>
-  <div class="pane" id="panel-note" hidden></div>
-  <div class="pane" id="panel-mood" hidden>
-    <div class="mood-top">
-      <div style="font-size:13px;color:rgba(40,40,40,.5);">此刻的心情</div>
-      <div class="mood-now" id="moodNow"></div>
-      <div class="mood-btns">
-        <button class="happy" id="moodHappy">开心</button>
-        <button class="sad" id="moodSad">悲伤</button>
-      </div>
-      <div class="mood-stat" id="moodStat"></div>
-    </div>
-    <div id="moodGroups"></div>
-    <div class="tanuki-zone" id="tanukiZone" hidden>
-      <div class="tanuki-face" id="tanukiFace"></div>
-      <div class="tanuki-line" id="tanukiLine"></div>
-      <div class="tanuki-sub" id="tanukiSub"></div>
-    </div>
-  </div>
-
-  <div class="bottom-bar">
-    <button class="sync-btn" id="syncBtn">刷新</button>
-    <button class="set-btn" id="setBtn">设置</button>
-  </div>
   <button class="fab" id="fab">＋</button>
 
-  <!-- 编辑器 -->
   <div class="editor" id="editor">
-    <div class="bar">
-      <button id="cancelBtn">取消</button>
-      <button class="del-btn" id="editDel" style="visibility:hidden">删除</button>
-      <button class="done" id="doneBtn">完成</button>
-    </div>
-    <div class="body">
-      <!-- 俳句输入组 -->
-      <div class="lines" id="group-haiku">
-        <input type="text" id="l1" placeholder="第一行">
-        <input type="text" id="l2" placeholder="第二行">
-        <input type="text" id="l3" placeholder="第三行">
-        <div class="hint">写完后点"完成"保存到本机，再去底部"同步到网站"上传</div>
+    <div class="window raised">
+      <div class="titlebar">
+        <span class="tb-title" id="editorTitle">编辑</span>
+        <button class="tb-x" id="cancelBtn">✕</button>
       </div>
-      <!-- 日记输入组 -->
-      <div class="lines" id="group-note" hidden>
-        <input type="text" id="mTitle" placeholder="标题">
-        <textarea id="mBody" rows="8" placeholder="写下今天的日常…"></textarea>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;">
-          <span style="font-size:12px;color:#888;">归类</span>
-          <button type="button" id="autoBtn" class="auto-btn">自动</button>
+      <div class="body">
+        <div class="lines sunken-white" id="group-haiku">
+          <input type="text" id="l1" placeholder="第一行">
+          <input type="text" id="l2" placeholder="第二行">
+          <input type="text" id="l3" placeholder="第三行">
+          <div class="hint">点「完成」只存到本机草稿，不会公开</div>
         </div>
-        <div id="tagSuggest" class="tag-suggest">日记</div>
-        <div id="mTags" class="tag-pick"></div>
-
-        <div class="imgbox" id="mImgs" style="margin-top:14px;"></div>
-        <div class="hint">最多 2 张图，保存后去底部"同步到网站"上传</div>
-        <input type="file" id="fileInput" accept="image/*" style="display:none">
+        <div class="lines sunken-white" id="group-note" hidden>
+          <input type="text" id="mTitle" placeholder="标题">
+          <textarea id="mBody" placeholder="写下今天的日常…"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;">
+            <span style="font-size:12px;font-weight:700;">归类</span>
+            <button type="button" id="autoBtn" class="auto-btn">自动</button>
+          </div>
+          <div id="tagSuggest" class="tag-suggest sunken-white">日记</div>
+          <div id="mTags" class="tag-pick"></div>
+          <div class="imgbox" id="mImgs"></div>
+          <div class="hint">最多 2 张图；完成后是草稿，点「发布」才公开</div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none">
+        </div>
+        <div class="lines sunken-white" id="group-mood" hidden>
+          <div style="font-size:14px;font-weight:700;padding:4px 0;" id="moodEditType">心情</div>
+          <div style="font-size:12px;color:#333;padding-bottom:6px;" id="moodEditText"></div>
+          <input type="text" id="moodNote" placeholder="想多说一句？(可留空)">
+          <div class="hint">点「完成」保存草稿</div>
+        </div>
       </div>
-      <!-- 心情输入组 -->
-      <div class="lines" id="group-mood" hidden>
-        <div style="font-size:15px;font-weight:600;padding:10px 0 4px;" id="moodEditType">心情</div>
-        <div style="font-size:13px;color:rgba(40,40,40,.55);padding-bottom:4px;" id="moodEditText"></div>
-        <input type="text" id="moodNote" placeholder="想多说一句？(可留空)">
-        <div class="hint">点"完成"保存</div>
+      <div class="ed-actions">
+        <button class="btn95" id="editDel" style="color:var(--danger);visibility:hidden">删除</button>
+        <span class="spacer"></span>
+        <button class="btn95 default" id="doneBtn">完成</button>
       </div>
     </div>
   </div>
 
-  <!-- 设置面板 -->
-  <div class="sheet" id="sheet">
-    <div class="sheet-panel">
-      <h3>设置</h3>
-      <p>内容直接存在云端，浏览器不留；这里只配传图片用的 Cloudinary，可留空。</p>
-      <label>Cloudinary 上传密钥（传图片用，可选）</label>
-      <div class="step">
-        备忘录要传照片才需要。Cloudinary 控制台 → Settings → Upload → Upload presets → <b>Add unsigned preset</b>，把 preset 名字和 Cloud name 填下面。
+  <div class="sheet" id="loginSheet">
+    <div class="dialog raised">
+      <div class="titlebar"><span class="tb-title">🔐 登录</span></div>
+      <div class="dialog-body">
+        <p>只有你本人登录后才能发布和删除。登录一次，浏览器会记住。</p>
+        <label>邮箱</label>
+        <input type="text" id="loginEmail" placeholder="you@example.com" autocomplete="username">
+        <label>密码</label>
+        <input type="password" id="loginPassword" placeholder="密码" autocomplete="current-password">
+        <div class="login-msg" id="loginMsg"></div>
+        <button class="btn95 ok-btn" id="loginOk">登录</button>
+        <button class="cancel" id="loginCancel">取消</button>
       </div>
-      <input type="text" id="cloudNameInput" placeholder="cloud name（如 jwjttap0）">
-      <input type="text" id="presetInput" placeholder="unsigned preset 名（如 mydaily）">
-      <button class="ok-btn" id="tokenOk">保存</button>
-      <button class="cancel" id="tokenCancel">取消</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="dialog raised">
+      <div class="titlebar"><span class="tb-title">⚙️ 设置</span></div>
+      <div class="dialog-body">
+        <h3>传图片用的 Cloudinary（可留空）</h3>
+        <p>内容分草稿和已发布；这里只配传照片用的 Cloudinary。</p>
+        <div class="step">
+          Cloudinary 控制台 → Settings → Upload → Upload presets → <b>Add unsigned preset</b>，把 preset 名字和 Cloud name 填下面。
+        </div>
+        <label>Cloud name</label>
+        <input type="text" id="cloudNameInput" placeholder="如 jwjttap0">
+        <label>Unsigned preset 名</label>
+        <input type="text" id="presetInput" placeholder="如 mydaily">
+        <button class="btn95 ok-btn" id="tokenOk">保存</button>
+        <button class="cancel" id="tokenCancel">取消</button>
+      </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
+  <div class="taskbar">
+    <div class="start-wrap">
+      <button class="btn95 start" id="startBtn">⊞ Start</button>
+      <div class="start-menu raised" id="startMenu" hidden>
+        <a href="home.html">🏠 home</a>
+        <a href="archive-magazine.html">📚 archive</a>
+        <a href="haiku-app.html">📓 本子</a>
+      </div>
+    </div>
+    <div class="tb-queue">
+      <button class="btn95 tb-task" id="syncBtn">🔄<span class="full"> 刷新</span></button>
+      <button class="btn95 tb-task" id="setBtn">⚙️<span class="full"> 设置</span></button>
+    </div>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+
   <script src="js/supabase-sync.js"></script>
   <script src="js/haiku-app.js"></script>
+  <script>
+    function tick() {
+      var el = document.getElementById('clock');
+      if (!el) return;
+      var d = new Date();
+      el.textContent = String(d.getHours()).padStart(2,'0') + ':' +
+        String(d.getMinutes()).padStart(2,'0');
+    }
+    setInterval(tick,1000); tick();
+    var startBtn = document.getElementById('startBtn');
+    var startMenu = document.getElementById('startMenu');
+    startBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      startMenu.hidden = !startMenu.hidden;
+    });
+    document.addEventListener('click', function (e) {
+      if (!startMenu.hidden && !e.target.closest('.start-wrap')) startMenu.hidden = true;
+    });
+  </script>
 </body>
 </html>
