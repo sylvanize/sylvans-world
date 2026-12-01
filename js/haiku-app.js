@@ -131,6 +131,8 @@
 
   /* ============ Tab 切换 ============ */
   var currentTab = 'haiku';
+  var RECENT_N = 3;                 // 列表默认只显示最近 3 条
+  var expanded = { haiku: false, note: false };  // 点「查看全部」后展开
   function switchTab(tab) {
     currentTab = tab;
     $('tabHaiku').classList.toggle('on', tab === 'haiku');
@@ -171,7 +173,8 @@
       return;
     }
     list.innerHTML = '';
-    shown.forEach(function (h) {
+    var haikuRows = (!q && !expanded.haiku) ? shown.slice(0, RECENT_N) : shown;
+    haikuRows.forEach(function (h) {
       var lines = h.lines || [];
       var el = document.createElement('div');
       el.className = 'card';
@@ -183,6 +186,9 @@
       list.appendChild(el);
     });
     bindCards(list, haikus, openHaikuEditor);
+    if (!q && !expanded.haiku && shown.length > RECENT_N) {
+      appendMore(list, 'haiku', shown.length);
+    }
   }
 
   /* ============ 备忘录列表 ============ */
@@ -201,7 +207,8 @@
       return;
     }
     list.innerHTML = '';
-    shown.forEach(function (n) {
+    var noteRows = (!q && !expanded.note) ? shown.slice(0, RECENT_N) : shown;
+    noteRows.forEach(function (n) {
       var thumbs = '';
       if (n.images && n.images.length) {
         thumbs = '<div class="thumbs">' + n.images.slice(0, 3).map(function (im) {
@@ -219,6 +226,21 @@
       list.appendChild(el);
     });
     bindCards(list, notes, openNoteEditor);
+    if (!q && !expanded.note && shown.length > RECENT_N) {
+      appendMore(list, 'note', shown.length);
+    }
+  }
+
+  function appendMore(list, kind, total) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'more-btn';
+    b.textContent = '查看全部 ' + total + ' 条';
+    b.addEventListener('click', function () {
+      expanded[kind] = true;
+      renderCurrent();
+    });
+    list.appendChild(b);
   }
 
   function bindCards(list, arr, opener) {
