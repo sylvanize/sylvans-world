@@ -53,7 +53,7 @@
   .clear-btn{flex-shrink:0;border:none;background:none;color:#999;
     font-size:13px;width:28px;height:28px;border-radius:50%;cursor:pointer;display:none;align-items:center;justify-content:center;}
   .clear-btn.show{display:flex;}
-  .tabs{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin-top:16px;}
+  .tabs{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-top:16px;}
   .tabs::-webkit-scrollbar{display:none;}
   .tab{flex-shrink:0;background:none;border:none;cursor:pointer;font-family:'Noto Serif SC',serif;
     font-size:14px;color:var(--soft);padding:4px 0 12px;position:relative;
@@ -159,9 +159,28 @@
     .content{padding-top:10px;}
     .entry .txt{font-size:15.5px;}
   }
+  /* 进入提示弹窗 */
+  #entryOverlay{position:fixed;inset:0;z-index:200;background:var(--paper);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    opacity:0;visibility:hidden;transition:opacity .5s ease;}
+  #entryOverlay.show{opacity:1;visibility:visible;}
+  #entryOverlay .entry-line{font-family:'PFHanTu',serif;font-size:30px;font-weight:600;
+    color:var(--ink);letter-spacing:.32em;text-indent:.32em;line-height:1.5;}
+  #entryOverlay .entry-sep{width:38px;height:1px;background:var(--ink);margin:24px 0;}
+  #entryOverlay .entry-hint{position:absolute;bottom:46px;left:0;right:0;text-align:center;
+    font-size:10px;letter-spacing:.3em;text-indent:.3em;color:var(--faint);text-transform:uppercase;}
+  @media (max-width:600px){
+    #entryOverlay .entry-line{font-size:26px;}
+  }
 </style>
 </head>
 <body>
+<div id="entryOverlay" role="dialog" aria-modal="true" aria-label="进入提示">
+  <div class="entry-line">保持思考</div>
+  <div class="entry-sep"></div>
+  <div class="entry-line">练习耐心</div>
+  <div class="entry-hint">点击进入</div>
+</div>
 <header class="appbar">
   <div class="wrap">
     <div class="bar-row">
@@ -880,6 +899,18 @@
     rebuild();renderFilters();render();
     initCorridor();
   });
+})();
+</script>
+<script>
+(function(){
+  var o=document.getElementById('entryOverlay');
+  function hide(){o.classList.remove('show');}
+  o.addEventListener('click',hide);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Enter'||e.key==='Escape'||e.key===' ')hide();
+  });
+  // 每次进入都显示
+  requestAnimationFrame(function(){o.classList.add('show');});
 })();
 </script>
 </body>
