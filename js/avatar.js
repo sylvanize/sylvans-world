@@ -33,6 +33,11 @@
     });
     var preview = document.getElementById('savPreview');
     if (preview && preview.getAttribute('src') !== src) preview.setAttribute('src', src);
+    // 列表里每条文字旁的头像共用这一个变量，避免把大段 dataURL 重复写进每个条目
+    try {
+      var safe = String(src).replace(/["\\]/g, '');
+      document.documentElement.style.setProperty('--sylvan-avatar', 'url("' + safe + '")');
+    } catch (e) {}
   }
   function currentSrc() {
     var imgs = allImgs();
@@ -332,7 +337,33 @@
     '.sav-toast{position:fixed;left:50%;bottom:66px;transform:translateX(-50%) translateY(10px);z-index:10001;' +
       'max-width:88vw;padding:9px 14px;font-size:12px;color:#fff;background:rgba(20,20,20,.92);' +
       'border:1px solid rgba(255,255,255,.18);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;}' +
-    '.sav-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}';
+    '.sav-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}' +
+
+    /* ===== QQ空间式：头像贴在每条文字左侧（archive 日志 / haiku 本子共用）===== */
+    '.qq-post{display:flex;align-items:flex-start;gap:11px;}' +
+    '.qq-main{flex:1 1 auto;min-width:0;}' +
+    '.qq-avatar{flex:0 0 auto;width:42px;height:42px;margin:1px 0 0;padding:0;border-radius:50%;' +
+      'background-color:var(--face,#c0c0c0);' +
+      'background-image:var(--sylvan-avatar,url("photos/avatar.jpg"));' +
+      'background-size:cover;background-position:center center;background-repeat:no-repeat;' +
+      'cursor:pointer;border:1px solid rgba(0,0,0,.22);' +
+      'box-shadow:0 1px 4px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.35);' +
+      'transition:filter .12s ease,transform .12s ease;}' +
+    '.qq-avatar:hover{filter:brightness(1.07);}' +
+    '.qq-avatar:active{transform:translateY(1px);}' +
+    '.qq-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin:0 0 8px;}' +
+    '.qq-name{font-size:13.5px;font-weight:700;letter-spacing:.01em;color:var(--navy,#000080);}' +
+    'html[data-theme="soft"] .qq-name{color:var(--wine,#551f20);}' +
+    '.qq-sub{font-size:11px;line-height:1.5;color:var(--faint,#777);}' +
+    '.qq-main>.title:first-child{margin-top:0;}' +
+    /* 本子心情卡内部原本是横向 flex（表情+文字+操作），包进 qq-main 后要保持 */
+    '.mood-card .qq-main{display:flex;align-items:stretch;gap:10px;flex:1 1 auto;min-width:0;}' +
+    '@media(max-width:600px){' +
+      '.qq-post{gap:9px;}' +
+      '.qq-avatar{width:36px;height:36px;}' +
+      '.qq-name{font-size:13px;}' +
+    '}' +
+    '@media(max-width:380px){.qq-avatar{width:32px;height:32px;}}';
 
   var styleInjected = false;
   function injectStyle() {

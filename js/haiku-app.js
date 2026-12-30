@@ -202,13 +202,16 @@
   function haikuCard(h, isDraft) {
     var lines = h.lines || [];
     var el = document.createElement('div');
-    el.className = 'card raised' + (isDraft ? ' draft' : '');
+    el.className = 'card raised qq-post' + (isDraft ? ' draft' : '');
     el.dataset.id = h.id;
     el.innerHTML =
-      '<div class="card-in sunken-white">' +
-      (lines[0] ? '<div class="ct">' + esc(lines[0]) + '</div>' : '') +
-      '<div class="cb">' + esc(lines.join('\n')) + '</div></div>' +
-      cardFooter(h, isDraft);
+      '<button type="button" class="qq-avatar" data-avatar-open aria-label="更换头像"></button>' +
+      '<div class="qq-main">' +
+        '<div class="card-in sunken-white">' +
+        (lines[0] ? '<div class="ct">' + esc(lines[0]) + '</div>' : '') +
+        '<div class="cb">' + esc(lines.join('\n')) + '</div></div>' +
+        cardFooter(h, isDraft) +
+      '</div>';
     return el;
   }
   function renderHaikuList() {
@@ -245,13 +248,16 @@
       }).join('') + '</div>';
     }
     var el = document.createElement('div');
-    el.className = 'card raised' + (isDraft ? ' draft' : '');
+    el.className = 'card raised qq-post' + (isDraft ? ' draft' : '');
     el.dataset.id = n.id;
     el.innerHTML =
-      '<div class="card-in sunken-white">' +
-      (n.title ? '<div class="ct">' + esc(n.title) + '</div>' : '') +
-      (n.body ? '<div class="cb">' + esc(n.body) + '</div>' : '') +
-      thumbs + '</div>' + cardFooter(n, isDraft);
+      '<button type="button" class="qq-avatar" data-avatar-open aria-label="更换头像"></button>' +
+      '<div class="qq-main">' +
+        '<div class="card-in sunken-white">' +
+        (n.title ? '<div class="ct">' + esc(n.title) + '</div>' : '') +
+        (n.body ? '<div class="cb">' + esc(n.body) + '</div>' : '') +
+        thumbs + '</div>' + cardFooter(n, isDraft) +
+      '</div>';
     return el;
   }
   function renderNoteList() {
@@ -295,6 +301,7 @@
     list.querySelectorAll('.card').forEach(function (c) {
       c.addEventListener('click', function (ev) {
         if (ev.target.closest('.pub-btn')) return;
+        if (ev.target.closest('[data-avatar-open]')) return;
         var found = findRecord(kind, c.dataset.id);
         if (!found) return;
         if (kind === 'haiku') openHaikuEditor(found.rec, found.draft);
@@ -315,16 +322,19 @@
   /* ============ 心情页 ============ */
   function moodCard(m, isDraft) {
     var el = document.createElement('div');
-    el.className = 'card mood-card' + (isDraft ? ' draft' : '');
+    el.className = 'card mood-card qq-post' + (isDraft ? ' draft' : '');
     el.dataset.id = m.id;
     el.innerHTML =
-      '<div class="face ' + esc(m.type) + '">' + MOOD_LABEL[m.type] + '</div>' +
-      '<div class="mood-line">' +
-      (m.note ? '<div class="mn">' + esc(m.note) + '</div>' : '') +
-      '<div class="mt2">' + esc(m.text) + '</div></div>' +
-      '<div class="mood-actions">' +
-      (isDraft ? '<button type="button" class="pub-btn" data-pub="' + esc(m.id) + '">发布</button>' : '') +
-      '<button type="button" class="mood-del" data-del="' + esc(m.id) + '">删除</button></div>';
+      '<button type="button" class="qq-avatar" data-avatar-open aria-label="更换头像"></button>' +
+      '<div class="qq-main">' +
+        '<div class="face ' + esc(m.type) + '">' + MOOD_LABEL[m.type] + '</div>' +
+        '<div class="mood-line">' +
+        (m.note ? '<div class="mn">' + esc(m.note) + '</div>' : '') +
+        '<div class="mt2">' + esc(m.text) + '</div></div>' +
+        '<div class="mood-actions">' +
+        (isDraft ? '<button type="button" class="pub-btn" data-pub="' + esc(m.id) + '">发布</button>' : '') +
+        '<button type="button" class="mood-del" data-del="' + esc(m.id) + '">删除</button></div>' +
+      '</div>';
     return el;
   }
 
