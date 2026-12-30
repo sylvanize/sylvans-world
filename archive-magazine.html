@@ -533,9 +533,10 @@
 <body>
 <header class="appbar">
   <div class="wrap">
-    <div class="avatar-frame">
-      <img class="arc-avatar" src="photos/profile.jpg" alt="sylvan">
-    </div>
+    <button type="button" class="avatar-frame" data-avatar-open title="更换头像" aria-label="更换头像">
+      <img class="arc-avatar" data-avatar-img src="photos/avatar.jpg" alt="sylvan">
+      <span class="sav-hover">📷 更换头像</span>
+    </button>
     <div class="bar-row">
       <div style="display:flex;align-items:center;gap:10px;">
         <div class="brand">sylvan's world</div>
@@ -543,7 +544,10 @@
           <span class="sw"></span>
         </button>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="sav-chip arc-chip" data-avatar-open title="更换头像" aria-label="更换头像">
+          <img data-avatar-img src="photos/avatar.jpg" alt="sylvan">
+        </button>
         <button id="themeSwitch" title="切换界面风格">🎨 风格</button>
         <a href="haiku-app.html" style="font-size:10.5px;letter-spacing:.14em;color:var(--soft);text-decoration:none;text-transform:uppercase;">本子 ↗</a>
         <div class="brand-sub">archive</div>
@@ -622,6 +626,7 @@
 <script src="js/archive-data.js"></script>
 <script src="js/synced-data.js"></script>
 <script src="js/supabase-sync.js"></script>
+<script src="js/avatar.js"></script>
 <script src="js/corridor-select.js"></script>
 <script src="js/corridor-data.js"></script>
 <script src="js/corridor-ui.js"></script>

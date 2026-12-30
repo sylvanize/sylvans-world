@@ -204,6 +204,44 @@
     });
   };
 
+  /* ---------- 头像（云端设置行：公开读，登录写；图片压缩后存 images jsonb）---------- */
+  var AVATAR_TEXT = '__avatar__';
+  function avatarRow() {
+    return supa('entries?select=id,images&source=eq.' + SETTINGS_SOURCE +
+      '&text=eq.' + AVATAR_TEXT + '&limit=1',
+      { headers: { 'Prefer': 'return=representation' } });
+  }
+  window.SUPA.loadAvatar = function () {
+    return avatarRow().then(function (rows) {
+      if (!rows || !rows.length) return null;
+      var imgs = rows[0].images;
+      if (Array.isArray(imgs)) return imgs[0] || null;
+      if (imgs && typeof imgs === 'object') return imgs.url || imgs.dataUrl || null;
+      return typeof imgs === 'string' ? imgs : null;
+    }).catch(function () { return null; });
+  };
+  // dataUrl 传 null 表示恢复默认（清空云端头像）
+  window.SUPA.saveAvatar = function (dataUrl) {
+    var payload = { images: dataUrl ? [dataUrl] : [] };
+    return avatarRow().then(function (rows) {
+      if (rows && rows.length) {
+        return supa('entries?id=eq.' + rows[0].id, {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify(payload), requireAuth: true
+        });
+      }
+      return supa('entries', {
+        method: 'POST',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify([{
+          source: SETTINGS_SOURCE, text: AVATAR_TEXT, deleted: true,
+          date: '', time: '', tags: [], images: payload.images
+        }]), requireAuth: true
+      });
+    });
+  };
+
   /* ---------- 本子专用幂等保存：按 source+text 查重，有则更新（软删可恢复），无则插入 ---------- */
   window.SUPA.upsertForNotebook = function (entry) {
     var q = 'entries?select=id,deleted&source=eq.' + encodeURIComponent(entry.source) +

@@ -234,6 +234,9 @@
           <div class="count" id="count">0 首</div>
         </div>
         <div class="auth">
+          <button type="button" class="sav-chip" data-avatar-open title="更换头像" aria-label="更换头像">
+            <img data-avatar-img src="photos/avatar.jpg" alt="sylvan 的头像">
+          </button>
           <button class="btn95" id="loginBtn">登录</button>
           <button class="btn95" id="logoutBtn" hidden>退出</button>
           <div class="auth-email" id="authEmail"></div>
@@ -375,6 +378,7 @@
 
   <script src="js/supabase-sync.js"></script>
   <script src="js/haiku-app.js"></script>
+  <script src="js/avatar.js"></script>
   <script>
     function tick() {
       var el = document.getElementById('clock');
